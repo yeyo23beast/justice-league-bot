@@ -137,12 +137,16 @@ def build_awards_embed():
             team_week[tid] = {"tid": tid, "score": 0.0, "proj": 0.0}
 
     for s in schedule:
-        h_id = s["home"]["teamId"]; a_id = s["away"]["teamId"]
-        ensure_team(h_id); ensure_team(a_id)
+        h_id = s["home"]["teamId"]
+        a_id = s["away"]["teamId"]
+        ensure_team(h_id)
+        ensure_team(a_id)
 
         h_side, a_side = s["home"], s["away"]
-        h_pts = safe_score(h_side); a_pts = safe_score(a_side)
-        h_proj = safe_proj(h_side);  a_proj = safe_proj(a_side)
+        h_pts = safe_score(h_side)
+        a_pts = safe_score(a_side)
+        h_proj = safe_proj(h_side)
+        a_proj = safe_proj(a_side)
 
         # Fallback to roster-based projections when zeros
         if h_proj == 0:
@@ -152,8 +156,8 @@ def build_awards_embed():
 
         team_week[h_id]["score"] = h_pts
         team_week[a_id]["score"] = a_pts
-        team_week[h_id]["proj"]  = h_proj
-        team_week[a_id]["proj"]  = a_proj
+        team_week[h_id]["proj"] = h_proj
+        team_week[a_id]["proj"] = a_proj
 
         if h_pts != a_pts:
             if h_pts > a_pts:
@@ -185,64 +189,64 @@ def build_awards_embed():
     if not team_week or (max(t["score"] for t in team_week.values()) == 0.0 and
                          min(t["score"] for t in team_week.values()) == 0.0):
         return {
-          "title": f"Trophies of the Week — Week {week}",
-          "description": "_No completed matchups yet—awards will post after games conclude_",
-          "color": 0x0B1F35,
-          "fields": []
+            "title": f"Trophies of the Week — Week {week}",
+            "description": "_No completed matchups yet—awards will post after games conclude_",
+            "color": 0x0B1F35,
+            "fields": []
         }
 
     high = max(team_week.values(), key=lambda x: x["score"])
-    low  = min(team_week.values(), key=lambda x: x["score"])
+    low = min(team_week.values(), key=lambda x: x["score"])
     blow = max(match_results, key=lambda x: x[2]) if match_results else None
-    close= min(match_results, key=lambda x: x[2]) if match_results else None
+    close = min(match_results, key=lambda x: x[2]) if match_results else None
 
     diffs = [(t["tid"],
-              float(t.get("score",0.0)) - float(t.get("proj",0.0)),
-              float(t.get("score",0.0)),
-              float(t.get("proj",0.0)))
+              float(t.get("score", 0.0)) - float(t.get("proj", 0.0)),
+              float(t.get("score", 0.0)),
+              float(t.get("proj", 0.0)))
              for t in team_week.values()]
-    over  = max(diffs, key=lambda x: x[1]) if diffs else None
+    over = max(diffs, key=lambda x: x[1]) if diffs else None
     under = min(diffs, key=lambda x: x[1]) if diffs else None
 
-    scores = sorted([(t["tid"], t["score"]) for t in team_week.values()],
+    scores = sorted([(t["tid"], t["score"] ) for t in team_week.values()],
                     key=lambda x: x[1], reverse=True)
     n = len(scores)
-    tid_to_idx = {tid: i for i,(tid,_) in enumerate(scores)}
-    allplay_wins = {tid: (n - 1 - tid_to_idx[tid]) for tid,_ in scores}
+    tid_to_idx = {tid: i for i, (tid, _) in enumerate(scores)}
+    allplay_wins = {tid: (n - 1 - tid_to_idx[tid]) for tid, _ in scores}
 
     real_wins = {tid: 0 for tid in team_week}
-    for w,l,_ in match_results:
-        real_wins[w] = 1
-        real_wins[l] = 0
+    for winner, loser, _ in match_results:
+        real_wins[winner] = 1
+        real_wins[loser] = 0
 
-    lucky_candidates   = [(tid, allplay_wins[tid]) for tid,win in real_wins.items() if win == 1]
-    unlucky_candidates = [(tid, allplay_wins[tid]) for tid,win in real_wins.items() if win == 0]
+    lucky_candidates = [(tid, allplay_wins[tid]) for tid, win in real_wins.items() if win == 1]
+    unlucky_candidates = [(tid, allplay_wins[tid]) for tid, win in real_wins.items() if win == 0]
 
-    lucky   = min(lucky_candidates, key=lambda x: x[1]) if lucky_candidates else None
+    lucky = min(lucky_candidates, key=lambda x: x[1]) if lucky_candidates else None
     unlucky = max(unlucky_candidates, key=lambda x: x[1]) if unlucky_candidates else None
 
     mgr_list = []
     for tid, data in team_week.items():
         actual = data.get("actual_lineup")
-        optimal= data.get("optimal_lineup")
+        optimal = data.get("optimal_lineup")
         if actual is not None and optimal and optimal > 0:
             pct = (actual / optimal) * 100.0
             bench_left = optimal - actual
             mgr_list.append((tid, pct, bench_left))
 
     best_mgr = max(mgr_list, key=lambda x: x[1]) if mgr_list else None
-    worst_mgr= min(mgr_list, key=lambda x: x[1]) if mgr_list else None
+    worst_mgr = min(mgr_list, key=lambda x: x[1]) if mgr_list else None
 
     embed = {
-      "title": f"Trophies of the Week — Week {week}",
-      "description": "Justice League Fantasy Football",
-      "color": 0x0B1F35,
-      "fields": [],
-      "footer": {"text": f"Generated {datetime.datetime.now(pytz.timezone(TZ)).strftime('%Y-%m-%d %H:%M %Z')}"}
+        "title": f"Trophies of the Week — Week {week}",
+        "description": "Justice League Fantasy Football",
+        "color": 0x0B1F35,
+        "fields": [],
+        "footer": {"text": f"Generated {datetime.datetime.now(pytz.timezone(TZ)).strftime('%Y-%m-%d %H:%M %Z')}"}
     }
 
     embed["fields"].append({"name":"👑 High score 👑", "value": f"{name_for(high['tid'])} with {high['score']:.2f} points", "inline": False})
-    embed["fields"].append({"name":"💩 Low score 💩",  "value": f"{name_for(low['tid'])} with {low['score']:.2f} points",  "inline": False})
+    embed["fields"].append({"name":"💩 Low score 💩", "value": f"{name_for(low['tid'])} with {low['score']:.2f} points", "inline": False})
 
     if blow:
         embed["fields"].append({"name":"😱 Blow out 😱", "value": f"{name_for(blow[0])} blew out {name_for(blow[1])} by {blow[2]:.2f} points", "inline": False})
@@ -251,23 +255,15 @@ def build_awards_embed():
 
     if lucky:
         lw = allplay_wins[lucky[0]]
-        embed["fields"].append({"name":"🍀 Lucky 🍀", "value": f"{name_for(lucky[0])} was {lw}-{(n-1-lw)} in all-play but still got the W", "inline": False})
+        embed["fields"].append({"name":"🍀 Lucky 🍀", "value": f"{name_for(lucky[0])} was {lw}-{n - 1 - lw} in all-play but still got the W", "inline": False})
     if unlucky:
         uw = allplay_wins[unlucky[0]]
-        embed["fields"].append({"name":"😡 Unlucky 😡", "value": f"{name_for(unlucky[0])} was {uw}-{(n-1-uw)} in all-play but still took the L", "inline": False})
+        embed["fields"].append({"name":"😡 Unlucky 😡", "value": f"{name_for(unlucky[0])} was {uw}-{n - 1 - uw} in all-play but still took the L", "inline": False})
 
     if over:
-        embed["fields"].append({
-            "name":"📈 Overachiever 📈",
-            "value": f"{name_for(over[0])} scored {over[2]:.2f} vs {over[3]:.2f} projected (+{over[1]:.2f})",
-            "inline": False
-        })
+        embed["fields"].append({"name":"📈 Overachiever 📈", "value": f"{name_for(over[0])} scored {over[2]:.2f} vs {over[3]:.2f} projected (+{over[1]:.2f})", "inline": False})
     if under:
-        embed["fields"].append({
-            "name":"📉 Underachiever 📉",
-            "value": f"{name_for(under[0])} scored {under[2]:.2f} vs {under[3]:.2f} projected ({under[1]:.2f})",
-            "inline": False
-        })
+        embed["fields"].append({"name":"📉 Underachiever 📉", "value": f"{name_for(under[0])} scored {under[2]:.2f} vs {under[3]:.2f} projected ({under[1]:.2f})", "inline": False})
 
     if best_mgr:
         pct = min(100.0, best_mgr[1])
@@ -278,4 +274,4 @@ def build_awards_embed():
     return embed
 
 if __name__ == "__main__":
-    send(build_power())
+    send(build_awards_embed())
